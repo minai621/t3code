@@ -1,3 +1,4 @@
+import { isStudioEmbedded } from "../studioEmbed";
 import { type ServerLifecycleWelcomePayload } from "@t3tools/contracts";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
@@ -222,7 +223,7 @@ function RootRouteBranch() {
   const appShell = (
     <CommandPalette>
       {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
-      <AppSidebarLayout showSidebar={!isWelcome}>
+      <AppSidebarLayout showSidebar={!isWelcome && !isStudioEmbedded()}>
         <Outlet />
         <ThreadPopoutHost />
       </AppSidebarLayout>

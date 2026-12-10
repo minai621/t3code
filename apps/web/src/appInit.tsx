@@ -1,3 +1,4 @@
+import { isStudioEmbedded } from "./studioEmbed";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -91,7 +92,7 @@ function startClientAppearance(): void {
       root.dataset.diffColorScheme = settings.diffColorScheme;
     }
     if (previous?.chatWidth !== settings.chatWidth) {
-      root.dataset.chatWidth = settings.chatWidth;
+      root.dataset.chatWidth = isStudioEmbedded() ? "wide" : settings.chatWidth;
     }
     if (previous?.htmlPreviewWidth !== settings.htmlPreviewWidth) {
       root.dataset.htmlPreviewWidth = settings.htmlPreviewWidth;

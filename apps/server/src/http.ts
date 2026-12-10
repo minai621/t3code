@@ -27,6 +27,7 @@ import { decodeOtlpTraceRecords } from "@t3tools/shared/observability";
 import * as HttpObservability from "@t3tools/shared/httpObservability";
 import * as ByteSize from "effect/ByteSize";
 import * as Context from "effect/Context";
+import * as Config from "effect/Config";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -896,6 +897,14 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
       return HttpServerResponse.text("Bad Request", { status: 400 });
     }
 
+    const embedOrigin = yield* Config.String("T3CODE_STUDIO_ORIGIN").pipe(Config.withDefault(""));
+    let frameHeaders: Record<string, string> = SPA_FRAME_HEADERS;
+    if (embedOrigin) {
+      const origin = URL.parse(embedOrigin);
+      if (origin && /^https?:$/.test(origin.protocol) && origin.origin === embedOrigin) {
+        frameHeaders = { "Content-Security-Policy": `frame-ancestors ${origin.origin}` };
+      }
+    }
     const config = yield* ServerConfig.ServerConfig;
     if (config.devUrl && isDevProxiedPath(url.value.pathname)) {
       return HttpServerResponse.text("Not Found", { status: 404 });
@@ -987,7 +996,7 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
     };
     const headers: Record<string, string> = {
       "Cache-Control": cacheControl,
-      ...(isHtml ? SPA_FRAME_HEADERS : {}),
+      ...(isHtml ? frameHeaders : {}),
       ...validators(fileInfo),
     };
     const etag = headers.ETag;
@@ -1016,7 +1025,7 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
       return HttpServerResponse.uint8Array(bytes, {
         headers: {
           "Cache-Control": cacheControl,
-          ...(isHtml ? SPA_FRAME_HEADERS : {}),
+          ...(isHtml ? frameHeaders : {}),
           ...validators({ ...info, size: ByteSize.bytes(bytes.byteLength) }),
         },
         contentType,
