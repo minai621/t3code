@@ -1,3 +1,4 @@
+import { readStudioHostedPairing } from "../../studioEmbed";
 import { Alert, AlertDescription } from "../ui/alert";
 import type { AuthSessionState } from "@t3tools/contracts";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -147,6 +148,8 @@ export function HostedPairingRouteSurface() {
     reportFailure: false,
   });
   const [request] = useState(readHostedPairingRequest);
+  const [studioPairing] = useState(readStudioHostedPairing);
+  const autoSubmitAttemptedRef = useRef(false);
   // The origin shows the scheme along with the host.
   const [origin] = useState(() => {
     if (!request) return null;
@@ -160,7 +163,7 @@ export function HostedPairingRouteSurface() {
   });
   const gt = useGT();
   const [status, setStatus] = useState<"confirm" | "pairing" | "paired" | "error">(
-    origin ? "confirm" : "error",
+    origin ? (studioPairing ? "pairing" : "confirm") : "error",
   );
   const [message, setMessage] = useState(() =>
     origin
@@ -170,7 +173,7 @@ export function HostedPairingRouteSurface() {
         : m(msg("This pairing link is missing its backend host or token.")),
   );
   const [canRetry, setCanRetry] = useState(false);
-  // Nothing is sent to the link's host until the user confirms.
+  // Ordinary links require confirmation; Studio can pair only its configured backend.
   // The token stays in the URL until then: the root route picks this page from it.
   const tokenSubmittedRef = useRef(false);
 
@@ -200,8 +203,13 @@ export function HostedPairingRouteSurface() {
     const result = await connectPairingEnvironment({
       host: request.host,
       pairingCode: request.token,
+      ...(studioPairing ? { expectedEnvironmentId: studioPairing.environmentId } : {}),
     });
     if (result._tag === "Success") {
+      if (studioPairing) {
+        window.location.replace(studioPairing.threadPath);
+        return;
+      }
       setStatus("paired");
       setMessage(
         request.label
@@ -218,6 +226,17 @@ export function HostedPairingRouteSurface() {
       gt`${{ error: errorMessageFromUnknown(squashAtomCommandFailure(result)) }} If the backend accepted this one-time token, request a new pairing link before retrying.`,
     );
   };
+
+  const autoSubmit = useEffectEvent(() => {
+    void submitHostedPairingRequest();
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- exchanges the trusted Studio iframe's one-time credential once on entry
+  useEffect(() => {
+    if (!studioPairing || autoSubmitAttemptedRef.current) return;
+    autoSubmitAttemptedRef.current = true;
+    autoSubmit();
+  }, [studioPairing]);
 
   return (
     <StandalonePage>
